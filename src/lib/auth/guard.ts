@@ -2,7 +2,10 @@ import "server-only";
 
 import { NextResponse } from "next/server";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
-import { createClient } from "@/src/lib/supabase/server";
+import {
+  createClient,
+  getRequestBearerToken,
+} from "@/src/lib/supabase/server";
 import { createAdminClient } from "@/src/lib/supabase/admin";
 import { normalizeEnvValue } from "@/src/lib/supabase/url";
 import type {
@@ -290,10 +293,15 @@ export async function ensureCampusUserProfile(
 export async function getCurrentUserProfile(): Promise<AuthenticatedUserProfile | null> {
   const supabase = await createClient();
 
+  // API clients may authenticate with `Authorization: Bearer <access_token>`;
+  // the JWT is always verified server-side by Supabase Auth.
+  const bearerToken = await getRequestBearerToken();
   const {
     data: { user },
     error: authError,
-  } = await supabase.auth.getUser();
+  } = bearerToken
+    ? await supabase.auth.getUser(bearerToken)
+    : await supabase.auth.getUser();
 
   if (authError || !user) {
     return null;

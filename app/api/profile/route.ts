@@ -6,6 +6,39 @@ import { createAdminClient } from "@/src/lib/supabase/admin";
 import { normalizeEnvValue } from "@/src/lib/supabase/url";
 import { profileUpdateSchema } from "@/src/lib/validations/profile";
 
+export async function GET() {
+  try {
+    const profile = await requireAuth();
+
+    return NextResponse.json({
+      ok: true,
+      profile: {
+        id: profile.id,
+        email: profile.email,
+        full_name: profile.full_name,
+        role: profile.role,
+        functional_role: profile.functional_role,
+        organization_unit: profile.organization_unit,
+        signature_storage_path: profile.signature_storage_path,
+        signature_url: profile.signature_url,
+      },
+    });
+  } catch (error) {
+    const authResponse = toAuthErrorResponse(error);
+    if (authResponse) return authResponse;
+
+    return NextResponse.json(
+      {
+        error: {
+          code: "INTERNAL_ERROR",
+          message: "Unexpected server error while loading profile.",
+        },
+      },
+      { status: 500 }
+    );
+  }
+}
+
 export async function PATCH(request: NextRequest) {
   try {
     const profile = await requireAuth();
