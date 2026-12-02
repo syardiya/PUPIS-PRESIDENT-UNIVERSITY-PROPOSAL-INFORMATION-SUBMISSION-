@@ -1,31 +1,24 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { resolveCleanAppOrigin } from "@/src/lib/supabase/url";
+import { resolveTrustedRedirectOrigin } from "@/src/lib/supabase/url";
 
-function resolveOrigin(request: NextRequest): string {
-  const forwardedHost = request.headers
-    .get("x-forwarded-host")
-    ?.split(",")[0]
-    ?.trim();
-  const forwardedProto =
-    request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
+function redirectToSignOut(request: NextRequest, status: 307 | 308) {
+  const origin = resolveTrustedRedirectOrigin(
+    request.headers,
+    request.nextUrl.origin
+  );
+  // Fall back to a relative Location when no trusted origin is available.
+  const location = origin
+    ? new URL("/auth/signout", origin).toString()
+    : "/auth/signout";
 
-  if (forwardedHost) {
-    return resolveCleanAppOrigin(`${forwardedProto}://${forwardedHost}`);
-  }
-
-  return resolveCleanAppOrigin(request.nextUrl.origin);
+  return new NextResponse(null, { status, headers: { Location: location } });
 }
 
 export async function POST(request: NextRequest) {
-  const origin = resolveOrigin(request);
-  return NextResponse.redirect(new URL("/auth/signout", origin), {
-    status: 308, // Permanent redirect preserving POST body/method
-  });
+  // 308 preserves the POST method/body
+  return redirectToSignOut(request, 308);
 }
 
 export async function GET(request: NextRequest) {
-  const origin = resolveOrigin(request);
-  return NextResponse.redirect(new URL("/auth/signout", origin), {
-    status: 307,
-  });
+  return redirectToSignOut(request, 307);
 }

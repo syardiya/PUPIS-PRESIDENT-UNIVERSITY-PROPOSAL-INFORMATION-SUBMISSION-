@@ -1,25 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createClient } from "@/src/lib/supabase/server";
-import { resolveCleanAppOrigin } from "@/src/lib/supabase/url";
-
-function resolveSignOutRedirectOrigin(request: NextRequest): string {
-  const forwardedHost = request.headers
-    .get("x-forwarded-host")
-    ?.split(",")[0]
-    ?.trim();
-  const forwardedProto =
-    request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim() || "https";
-
-  if (forwardedHost) {
-    return resolveCleanAppOrigin(`${forwardedProto}://${forwardedHost}`);
-  }
-
-  return resolveCleanAppOrigin(request.nextUrl.origin);
-}
+import { resolveTrustedRedirectOrigin } from "@/src/lib/supabase/url";
 
 async function handleSignOut(request: NextRequest) {
-  const redirectOrigin = resolveSignOutRedirectOrigin(request);
-
   try {
     const supabase = await createClient();
     await supabase.auth.signOut();
@@ -27,11 +10,19 @@ async function handleSignOut(request: NextRequest) {
     // Proceed to login redirect even if session was already cleared
   }
 
-  const response = NextResponse.redirect(new URL("/login", redirectOrigin), {
+  const origin = resolveTrustedRedirectOrigin(
+    request.headers,
+    request.nextUrl.origin
+  );
+  // Fall back to a relative Location when no trusted origin is available.
+  const location = origin ? new URL("/login", origin).toString() : "/login";
+
+  const response = new NextResponse(null, {
     status: 303,
+    headers: { Location: location },
   });
 
-  // Ensure client-side auth cookies and temporary tokens are completely purged
+  // Ensure temporary auth cookies are purged
   response.cookies.delete("pupis_auth_next");
 
   return response;
